@@ -63,6 +63,15 @@ int read_cfg(struct config *cfg)
 	spnav_cfg_get_axis_sens(cfg->sens_axis);
 	cfg->invert = spnav_cfg_get_invert();
 	cfg->swapyz = spnav_cfg_get_swapyz();
+#ifdef SPNAV_HAVE_CFGOPT
+	cfg->dominant_axis = spnav_cfg_isenabled(SPNAV_CFGOPT_DOMINANT_AXIS);
+	cfg->disable_rot = spnav_cfg_isenabled(SPNAV_CFGOPT_DISABLE_ROT);
+	cfg->disable_trans = spnav_cfg_isenabled(SPNAV_CFGOPT_DISABLE_TRANS);
+#else
+	/* built against a libspnav without the boolean options */
+#pragma message("libspnav is too old for the dominant axis options, which will be greyed out")
+	cfg->dominant_axis = cfg->disable_rot = cfg->disable_trans = -1;
+#endif
 	cfg->led = spnav_cfg_get_led();
 	cfg->grab = spnav_cfg_get_grab();
 

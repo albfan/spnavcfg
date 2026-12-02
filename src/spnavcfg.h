@@ -33,6 +33,8 @@ struct config {
 	float sens, sens_axis[6];
 	int invert;
 	int swapyz;
+	/* 0 or 1, or -1 when spacenavd (or libspnav) is too old to have the option */
+	int dominant_axis, disable_rot, disable_trans;
 	int map_axis[MAX_AXES];
 	int dead_thres[MAX_AXES];
 	int map_bn[MAX_BUTTONS];

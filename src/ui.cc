@@ -173,6 +173,9 @@ bool MainWin::init()
 
 	connect(ui->chk_grab, SIGNAL(stateChanged(int)), this, SLOT(chk_changed(int)));
 	connect(ui->chk_swapyz, SIGNAL(stateChanged(int)), this, SLOT(chk_changed(int)));
+	connect(ui->chk_dominant, SIGNAL(stateChanged(int)), this, SLOT(chk_changed(int)));
+	connect(ui->chk_nrot, SIGNAL(stateChanged(int)), this, SLOT(chk_changed(int)));
+	connect(ui->chk_ntrans, SIGNAL(stateChanged(int)), this, SLOT(chk_changed(int)));
 
 	connect(ui->slider_sens, SIGNAL(valueChanged(int)), this, SLOT(slider_changed(int)));
 	connect(ui->spin_sens, SIGNAL(valueChanged(double)), this, SLOT(dspin_changed(double)));
@@ -188,6 +191,31 @@ bool MainWin::init()
 	}
 
 	return true;
+}
+
+// Shows the boolean options of cfg in their checkboxes. They are disabled when
+// spacenavd (or the libspnav spnavcfg was built with) is too old to have them
+static void show_cfg_opts(Ui::win_main *ui)
+{
+	bool prev_mask = mask_events;
+	mask_events = true;
+
+	bool have = cfg.dominant_axis >= 0 && cfg.disable_rot >= 0 && cfg.disable_trans >= 0;
+	const char *na = "Needs a newer version of spacenavd";
+
+	ui->chk_dominant->setEnabled(have);
+	ui->chk_nrot->setEnabled(have);
+	ui->chk_ntrans->setEnabled(have);
+	ui->chk_dominant->setToolTip(have ? "Let only one axis through at a time: the one that started moving, "
+			"until the device is back at rest" : na);
+	ui->chk_nrot->setToolTip(have ? "Ignore rotation (can't be combined with disabling translation)" : na);
+	ui->chk_ntrans->setToolTip(have ? "Ignore translation (can't be combined with disabling rotation)" : na);
+
+	ui->chk_dominant->setChecked(cfg.dominant_axis > 0);
+	ui->chk_nrot->setChecked(cfg.disable_rot > 0);
+	ui->chk_ntrans->setChecked(cfg.disable_trans > 0);
+
+	mask_events = prev_mask;
 }
 
 void MainWin::updateui()
@@ -264,6 +292,7 @@ void MainWin::updateui()
 	ui->chk_dead_global->setChecked(same);
 
 	ui->chk_swapyz->setChecked(cfg.swapyz);
+	show_cfg_opts(ui);
 
 	// button mapping ui
 	delete [] bnrow_root;
@@ -517,6 +546,31 @@ void MainWin::chk_changed(int checked)
 	if(src == ui->chk_swapyz) {
 		cfg.swapyz = checked;
 		spnav_cfg_set_swapyz(checked);
+		return;
+	}
+
+	if(src == ui->chk_dominant || src == ui->chk_nrot || src == ui->chk_ntrans) {
+#ifdef SPNAV_HAVE_CFGOPT
+		int opt = SPNAV_CFGOPT_DOMINANT_AXIS;
+		if(src == ui->chk_nrot) {
+			opt = SPNAV_CFGOPT_DISABLE_ROT;
+		} else if(src == ui->chk_ntrans) {
+			opt = SPNAV_CFGOPT_DISABLE_TRANS;
+		}
+
+		if(checked) {
+			spnav_cfg_enable(opt);
+		} else {
+			spnav_cfg_disable(opt);
+		}
+
+		// enabling "disable rotation" disables "disable translation" and vice
+		// versa, and a failed request changes nothing: show what spacenavd has
+		cfg.dominant_axis = spnav_cfg_isenabled(SPNAV_CFGOPT_DOMINANT_AXIS);
+		cfg.disable_rot = spnav_cfg_isenabled(SPNAV_CFGOPT_DISABLE_ROT);
+		cfg.disable_trans = spnav_cfg_isenabled(SPNAV_CFGOPT_DISABLE_TRANS);
+		show_cfg_opts(ui);
+#endif
 		return;
 	}
 
